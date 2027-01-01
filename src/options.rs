@@ -16,6 +16,10 @@ pub struct Options {
     pub rail: bool,
     /// Start with the menu pinned open.
     pub pin: bool,
+    /// Play a scripted walk through the app, for recording.
+    pub tour: bool,
+    /// The longer walk (about a minute) that shows every feature.
+    pub tour_long: bool,
     pub embed: bool,
     pub embed_test: bool,
     pub bench_scroll: bool,
@@ -42,6 +46,11 @@ impl Options {
                 "--light" => options.light = true,
                 "--rail" => options.rail = true,
                 "--pin" => options.pin = true,
+                "--tour" => options.tour = true,
+                "--tour-long" => {
+                    options.tour = true;
+                    options.tour_long = true;
+                }
                 "--embed" => options.embed = true,
                 "--embed-test" => options.embed_test = true,
                 "--bench-scroll" => options.bench_scroll = true,

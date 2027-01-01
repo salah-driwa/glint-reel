@@ -106,7 +106,7 @@ impl Home {
         }
     }
 
-    fn choose(&mut self, category: usize, cx: &mut Context<Self>) {
+    pub fn choose(&mut self, category: usize, cx: &mut Context<Self>) {
         if category != self.category {
             self.category = category;
             self.load(cx);

@@ -134,6 +134,7 @@ pub struct Reel {
     /// The menu stays open and pushes the page.
     pinned: bool,
     you_open: bool,
+    _tour: Option<gpui::Task<()>>,
     more_open: bool,
     _subscriptions: Vec<Subscription>,
 }
@@ -192,6 +193,7 @@ impl Reel {
             rail_open: options_rail,
             pinned: options_pin,
             you_open: true,
+            _tour: None,
             more_open: false,
             _subscriptions: subscriptions,
         };
@@ -200,7 +202,120 @@ impl Reel {
             set_mode(Mode::Light, cx);
         }
         reel.open_from_options(window, cx);
+        if reel.ctx.options.tour {
+            reel._tour = Some(reel.tour(window, cx));
+        }
         reel
+    }
+
+    /// `--tour`: a timed walk through the app, driven through the same calls a click makes.
+    fn tour(&mut self, window: &mut Window, cx: &mut Context<Self>) -> gpui::Task<()> {
+        use std::time::Duration;
+        enum Step {
+            Rail(bool),
+            Pin(bool),
+            Route(fn() -> Route),
+            Theme(Mode),
+            Chip(usize),
+            Key(&'static str),
+            Palette,
+            Help(bool),
+            Preview(glint::components::loading::Preview),
+        }
+        use glint::components::loading::Preview;
+        let steps: Vec<(f32, Step)> = if self.ctx.options.tour_long {
+            vec![
+                (4.5, Step::Chip(2)),
+                (7.5, Step::Chip(5)),
+                (10.5, Step::Rail(true)),
+                (14.0, Step::Pin(true)),
+                (16.5, Step::Pin(false)),
+                (17.0, Step::Rail(false)),
+                (18.0, Step::Route(|| Route::Search("bread".into()))),
+                (21.5, Step::Route(|| Route::Watch(Box::new(data::video(3))))),
+                (26.0, Step::Key("l")),
+                (28.0, Step::Key("t")),
+                (30.0, Step::Key("t")),
+                (32.0, Step::Route(|| Route::Channel(Box::new(data::video(3).channel)))),
+                (36.5, Step::Route(|| Route::Section(1))),
+                (40.5, Step::Route(|| Route::Library(0))),
+                (43.0, Step::Route(|| Route::Library(1))),
+                (45.0, Step::Route(|| Route::Library(2))),
+                (47.0, Step::Route(|| Route::Library(3))),
+                (49.0, Step::Route(|| Route::Playlist("weekend".into()))),
+                (52.0, Step::Palette),
+                (54.5, Step::Help(true)),
+                (57.5, Step::Help(false)),
+                (58.0, Step::Preview(Preview::Loading)),
+                (60.0, Step::Preview(Preview::Empty)),
+                (62.0, Step::Preview(Preview::Error)),
+                (64.0, Step::Preview(Preview::Normal)),
+                (64.5, Step::Route(|| Route::Section(0))),
+                (65.0, Step::Route(|| Route::Section(0))),
+                (66.0, Step::Theme(Mode::Light)),
+                (69.0, Step::Theme(Mode::Dark)),
+            ]
+        } else {
+            vec![
+                (4.5, Step::Rail(true)),
+                (7.5, Step::Rail(false)),
+                (8.0, Step::Route(|| Route::Watch(Box::new(data::video(3))))),
+                (14.0, Step::Route(|| Route::Channel(Box::new(data::video(3).channel)))),
+                (19.5, Step::Route(|| Route::Section(1))),
+                (23.0, Step::Route(|| Route::Library(3))),
+                (26.0, Step::Theme(Mode::Light)),
+                (29.0, Step::Theme(Mode::Dark)),
+                (30.0, Step::Route(|| Route::Section(0))),
+                (30.4, Step::Route(|| Route::Section(0))),
+            ]
+        };
+        cx.spawn_in(window, async move |this, cx| {
+            let mut at = 0.0f32;
+            for (when, step) in steps {
+                cx.background_executor()
+                    .timer(Duration::from_secs_f32((when - at).max(0.0)))
+                    .await;
+                at = when;
+                let done = this.update_in(cx, |app, window, cx| match step {
+                    Step::Rail(open) => {
+                        app.rail_open = open;
+                        cx.notify();
+                    }
+                    Step::Route(route) => app.open(route(), window, cx),
+                    Step::Theme(mode) => set_mode(mode, cx),
+                    Step::Pin(pin) => {
+                        app.pinned = pin;
+                        PINNED.store(pin, std::sync::atomic::Ordering::Relaxed);
+                        cx.notify();
+                    }
+                    Step::Chip(n) => {
+                        if let Some(Screen::Home(view)) = app.top() {
+                            view.clone().update(cx, |home, cx| home.choose(n, cx));
+                        }
+                    }
+                    Step::Key(key) => {
+                        if let Some(Screen::Watch(view)) = app.top() {
+                            view.clone().update(cx, |watch, cx| watch.key(key, false, window, cx));
+                        }
+                    }
+                    Step::Palette => app.show_palette(cx),
+                    Step::Help(on) => {
+                        if on {
+                            app.palette = false;
+                            app.help = true;
+                            app.covered(true, cx);
+                            cx.notify();
+                        } else {
+                            app.hide_overlays(cx);
+                        }
+                    }
+                    Step::Preview(state) => glint::components::loading::set_preview(state, cx),
+                });
+                if done.is_err() {
+                    return;
+                }
+            }
+        })
     }
 
     /// `--open`, for screenshots and for recording a screen directly.

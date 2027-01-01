@@ -4,6 +4,10 @@ A video app written in Rust with [GPUI](https://www.gpui.rs) and the **Glint** c
 It is a portfolio piece: every screen is built from Glint components, on invented channels and
 videos (no real people), and works with no network.
 
+![A walk through Reel: loading skeletons, home, side menu](docs/tour-home.gif)
+
+![Watch, channel, subscriptions, library and theme](docs/tour-screens.gif)
+
 ![Home](docs/home.png)
 
 | Channel | Library |
@@ -51,7 +55,7 @@ library (all four tabs), playlist, palette, shortcuts, loading skeletons, light 
 
 **Untested or unfinished:**
 - Hover effects (rail expand, card lift, play cue) and page transitions are in the code but were
-  only seen as still frames, not recorded as motion; no GIFs yet.
+  only seen as still frames, not recorded as motion; the two clips in `docs/` were recorded from a scripted tour (`--tour`), so they show the motion.
 - Card lift snaps instead of easing (needs a Glint hover component); the look is not yet a full
   "cinematic" theme.
 - Empty / Error preview states were not each screenshot-checked on every screen.
