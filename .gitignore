@@ -1,0 +1,11 @@
+/target/
+/.cargo/config.toml
+# Page readers and design references stay private.
+/readers/
+/references/
+
+# Working notes stay local.
+/AGENTS.md
+/CLAUDE.md
+/TASKS.md
+/NOTES.md
